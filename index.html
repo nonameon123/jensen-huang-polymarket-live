@@ -1,0 +1,992 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <script id="hatch-space-target">
+    (() => {
+      const params = new URLSearchParams(location.hash.slice(1));
+      const root = document.documentElement;
+      if (params.get("hatch_target") === "tv") root.dataset.hatchTarget = "tv";
+      const widget = params.get("hatch_view") === "widget";
+      root.dataset.hatchView = widget ? "widget" : "app";
+      if (widget) {
+        root.dataset.hatchWidget = params.get("hatch_widget") || "default";
+        root.dataset.hatchInstance = params.get("hatch_instance") || "";
+        const sizes = ["small", "medium", "large", "watch", "watch_round"];
+        root.dataset.hatchSize = sizes.includes(params.get("hatch_size")) ? params.get("hatch_size") : "small";
+        const style = document.createElement("style");
+        style.textContent = 'html[data-hatch-view="widget"], html[data-hatch-view="widget"] body { background: transparent; }';
+        document.head.prepend(style);
+      }
+    })();
+  </script>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <link rel="icon" href="data:," />
+    <title>黄仁勋投注金额实时页</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;500;700;900&family=Noto+Serif+SC:wght@700;900&display=swap" rel="stylesheet" />
+    <style>
+      :root {
+        color-scheme: light dark;
+        --navy: #14264a;
+        --navy-deep: #0b1a36;
+        --gold: #b45309;
+        --gold-bright: #c9a227;
+        --bg: #f4f2ec;
+        --surface: #ffffff;
+        --surface-2: #eceae2;
+        --ink: #17233c;
+        --ink-2: #55617a;
+        --ink-3: #8a93a8;
+        --line: #ddd8ca;
+        --bar-track: #e7e3d6;
+        --up: #b3261e;
+        --good: #1d7a4f;
+        --candle-up: #b45309;
+        --candle-down: #14264a;
+        --prev-bar: #9aa5bb;
+        --shadow: 0 1px 2px rgba(20, 38, 74, .06), 0 8px 24px rgba(20, 38, 74, .07);
+      }
+      @media (prefers-color-scheme: dark) {
+        :root {
+          --bg: #0a1120;
+          --surface: #111c33;
+          --surface-2: #182642;
+          --ink: #edf0f7;
+          --ink-2: #a9b4c9;
+          --ink-3: #71809c;
+          --line: #26355a;
+          --bar-track: #1d2c4d;
+          --up: #ff7a6e;
+          --good: #4cc38a;
+          --candle-up: #d9902f;
+          --candle-down: #8fa8dd;
+          --prev-bar: #5d6d8f;
+          --shadow: 0 1px 2px rgba(0,0,0,.35), 0 8px 24px rgba(0,0,0,.3);
+        }
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        background: var(--bg);
+        color: var(--ink);
+        font-family: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+        -webkit-font-smoothing: antialiased;
+        font-variant-numeric: tabular-nums;
+      }
+      button { min-height: 2.5rem; font-family: inherit; cursor: pointer; }
+
+      /* ---------- App layout ---------- */
+      .wrap { max-width: 880px; margin: 0 auto; padding: 20px 16px 40px; }
+
+      .masthead {
+        background: linear-gradient(135deg, var(--navy-deep), var(--navy) 70%);
+        color: #fff;
+        border-radius: 14px;
+        padding: 22px 22px 18px;
+        box-shadow: var(--shadow);
+        position: relative;
+        overflow: hidden;
+      }
+      .masthead::after {
+        content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 3px;
+        background: var(--gold-bright);
+      }
+      .masthead h1 {
+        font-family: "Noto Serif SC", "Noto Sans SC", serif;
+        font-size: clamp(21px, 4.6vw, 30px); font-weight: 900; line-height: 1.25;
+        margin: 0 0 6px; letter-spacing: .01em;
+      }
+      .masthead .scope { color: #c8d2e6; font-size: 13px; margin: 0 0 16px; }
+      .status-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; }
+      .live-pill {
+        display: inline-flex; align-items: center; gap: 7px;
+        background: rgba(255,255,255,.1); border: 1px solid rgba(255,255,255,.22);
+        border-radius: 999px; padding: 5px 12px; font-size: 12.5px; font-weight: 700;
+      }
+      .live-dot { width: 8px; height: 8px; border-radius: 50%; background: #4cc38a; flex: none; }
+      .live-dot.pulse { animation: pulse 1.6s ease-in-out infinite; }
+      .live-dot.err { background: #ff7a6e; }
+      @keyframes pulse { 0%,100% { box-shadow: 0 0 0 0 rgba(76,195,138,.5);} 55% { box-shadow: 0 0 0 6px rgba(76,195,138,0);} }
+      @media (prefers-reduced-motion: reduce) { .live-dot.pulse { animation: none; } }
+      .status-text { font-size: 12.5px; color: #c8d2e6; }
+      .status-text b { color: #fff; font-weight: 700; }
+      .refresh-btn {
+        margin-left: auto; background: var(--gold-bright); color: #231a02; border: 0;
+        border-radius: 9px; padding: 8px 16px; font-size: 13.5px; font-weight: 700;
+      }
+      .refresh-btn:disabled { opacity: .55; cursor: wait; }
+      .refresh-track { height: 3px; background: rgba(255,255,255,.14); border-radius: 2px; margin-top: 14px; overflow: hidden; }
+      .refresh-fill { height: 100%; width: 100%; background: var(--gold-bright); transform-origin: left; }
+
+      .summary {
+        display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; margin: 14px 0 4px;
+      }
+      .sum-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 12px 14px; box-shadow: var(--shadow);
+      }
+      .sum-card .k { font-size: 12px; color: var(--ink-2); margin: 0 0 4px; }
+      .sum-card .v { font-size: clamp(17px, 3.4vw, 23px); font-weight: 900; color: var(--navy); margin: 0; line-height: 1.15; }
+      @media (prefers-color-scheme: dark) { .sum-card .v { color: #f3d97b; } }
+      .sum-card .s { font-size: 11.5px; color: var(--ink-3); margin: 3px 0 0; }
+      @media (max-width: 640px) { .summary { grid-template-columns: repeat(2, 1fr); } }
+
+      .controls {
+        display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin: 16px 0 6px;
+      }
+      .seg { display: inline-flex; background: var(--surface-2); border: 1px solid var(--line); border-radius: 10px; padding: 3px; }
+      .seg button {
+        border: 0; background: transparent; color: var(--ink-2); border-radius: 8px;
+        padding: 7px 16px; font-size: 13.5px; font-weight: 700; min-height: 2.25rem;
+      }
+      .seg button[aria-pressed="true"] { background: var(--navy); color: #fff; }
+      @media (prefers-color-scheme: dark) { .seg button[aria-pressed="true"] { background: var(--gold-bright); color: #231a02; } }
+      .toggle-btn {
+        border: 1px solid var(--line); background: var(--surface); color: var(--ink);
+        border-radius: 10px; padding: 7px 14px; font-size: 13.5px; font-weight: 700;
+        display: inline-flex; align-items: center; gap: 8px;
+      }
+      .toggle-btn .sw {
+        width: 34px; height: 19px; border-radius: 999px; background: var(--bar-track);
+        position: relative; flex: none; transition: background .2s;
+      }
+      .toggle-btn .sw::after {
+        content: ""; position: absolute; top: 2.5px; left: 3px; width: 14px; height: 14px;
+        border-radius: 50%; background: var(--ink-3); transition: left .2s, background .2s;
+      }
+      .toggle-btn[aria-pressed="true"] .sw { background: var(--navy); }
+      .toggle-btn[aria-pressed="true"] .sw::after { left: 17px; background: var(--gold-bright); }
+      .controls .hint { font-size: 12px; color: var(--ink-3); margin-left: auto; }
+
+      .chart-note { font-size: 13px; color: var(--ink-2); margin: 10px 2px 12px; line-height: 1.6; }
+      .chart-note b { color: var(--ink); }
+
+      .rows { display: flex; flex-direction: column; gap: 10px; }
+      .row {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 14px 16px 13px; box-shadow: var(--shadow);
+      }
+      .row.is-prev { background: var(--surface-2); box-shadow: none; }
+      .row-top { display: flex; align-items: baseline; gap: 10px; }
+      .rank {
+        font-family: "Noto Serif SC", serif; font-weight: 900; font-size: 15px;
+        color: var(--gold); min-width: 22px;
+      }
+      .row.is-prev .rank { color: var(--ink-3); }
+      .row-name { font-size: 15.5px; font-weight: 700; flex: 1; min-width: 0; }
+      .tag {
+        font-size: 11px; font-weight: 700; border-radius: 5px; padding: 2px 7px; flex: none;
+        background: var(--surface-2); color: var(--ink-2); border: 1px solid var(--line);
+      }
+      .row.is-prev .tag { background: transparent; }
+      .tag.hot { background: #fbe9e7; color: var(--up); border-color: #f3c6c0; }
+      @media (prefers-color-scheme: dark) { .tag.hot { background: #3a1d1a; border-color: #5c2d28; } }
+      .row-value { font-size: clamp(18px, 3.6vw, 24px); font-weight: 900; color: var(--navy); white-space: nowrap; }
+      @media (prefers-color-scheme: dark) { .row-value { color: #fff; } }
+      .row-value .delta { font-size: 11.5px; font-weight: 700; color: var(--up); margin-left: 6px; white-space: nowrap; }
+      .bar-track { height: 10px; background: var(--bar-track); border-radius: 5px; margin: 10px 0 9px; overflow: hidden; }
+      .bar-fill {
+        height: 100%; border-radius: 5px; background: linear-gradient(90deg, var(--navy), #2c4a85);
+        transition: width .8s cubic-bezier(.22,.8,.3,1);
+      }
+      .row.is-prev .bar-fill { background: var(--prev-bar); }
+      .bar-fill.gold { background: linear-gradient(90deg, var(--gold), var(--gold-bright)); }
+      @media (prefers-reduced-motion: reduce) { .bar-fill { transition: none; } }
+      .row-detail { font-size: 12.5px; color: var(--ink-2); line-height: 1.65; margin: 0; }
+      .row-detail b { color: var(--ink); font-weight: 700; }
+      .row-detail .sep { color: var(--ink-3); margin: 0 5px; }
+      .ended { color: var(--ink-3); }
+      .fine-note { display: block; margin-top: 3px; font-size: 11px; color: var(--ink-3); line-height: 1.5; }
+
+      .foot {
+        margin-top: 18px; font-size: 12px; color: var(--ink-3); line-height: 1.7;
+        border-top: 1px solid var(--line); padding-top: 12px;
+      }
+      .foot a { color: var(--gold); text-decoration: none; font-weight: 700; padding: 4px 0; display: inline-block; }
+      .err-banner {
+        display: none; background: #fbe9e7; color: #8c1d18; border: 1px solid #f3c6c0;
+        border-radius: 10px; padding: 10px 14px; font-size: 13px; margin: 12px 0 0;
+      }
+      @media (prefers-color-scheme: dark) { .err-banner { background: #3a1d1a; color: #ffb4ab; border-color: #5c2d28; } }
+      .err-banner.show { display: block; }
+
+      /* ---------- Time-series charts ---------- */
+      .chart-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 16px 16px 12px; box-shadow: var(--shadow); margin-top: 16px;
+      }
+      .chart-card h2 { font-family: "Noto Serif SC", serif; font-size: 18px; font-weight: 900; margin: 0 0 2px; color: var(--ink); }
+      .chart-sub { font-size: 12.5px; color: var(--ink-2); margin: 0 0 10px; line-height: 1.6; }
+      .legend { display: flex; flex-wrap: wrap; gap: 6px 16px; margin: 0 0 8px; }
+      .legend .li { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--ink-2); }
+      .legend .dot { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+      .legend .li b { color: var(--ink); font-weight: 700; }
+      .legend .li.miss { color: var(--ink-3); }
+      .chart-svg { width: 100%; height: auto; display: block; }
+      .chart-svg text { font-family: "Noto Sans SC", sans-serif; }
+      .chart-h3 { font-size: 14px; font-weight: 700; margin: 16px 0 2px; color: var(--ink); }
+      .vol-note { font-size: 11.5px; color: var(--ink-3); margin: 6px 0 2px; line-height: 1.6; }
+      .chart-empty { font-size: 13px; color: var(--ink-3); padding: 16px 4px; margin: 0; }
+
+      /* ---------- Per-market series cards ---------- */
+      .series-head { margin-top: 22px; }
+      .series-head h2 { font-family: "Noto Serif SC", serif; font-size: 19px; font-weight: 900; margin: 0 0 2px; color: var(--ink); }
+      .series-card {
+        background: var(--surface); border: 1px solid var(--line); border-radius: 12px;
+        padding: 14px 16px 10px; box-shadow: var(--shadow); margin-top: 12px;
+      }
+      .sc-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px 12px; }
+      .sc-name { font-size: 15.5px; font-weight: 700; display: inline-flex; align-items: center; gap: 8px; }
+      .sc-dot { width: 10px; height: 10px; border-radius: 3px; flex: none; display: inline-block; }
+      .sc-latest { font-size: clamp(22px, 5vw, 28px); font-weight: 900; color: var(--navy); margin-left: auto; line-height: 1.1; }
+      @media (prefers-color-scheme: dark) { .sc-latest { color: #f3d97b; } }
+      .sc-meta { display: flex; flex-wrap: wrap; gap: 2px 14px; font-size: 12.5px; color: var(--ink-2); width: 100%; margin-top: 2px; }
+      .sc-chg { font-weight: 700; }
+      .sc-chg.up { color: var(--gold); }
+      .sc-chg.down { color: var(--navy); }
+      @media (prefers-color-scheme: dark) { .sc-chg.down { color: #8fa8dd; } }
+      .today-tag { font-weight: 700; color: var(--gold); }
+      .legend .dot.dot-open { background: transparent; border: 1.5px dashed var(--ink-2); }
+      .vol-title { font-size: 12.5px; font-weight: 700; color: var(--ink-2); margin: 12px 0 2px; }
+      .chart-stack { position: relative; margin-top: 8px; touch-action: pan-y; cursor: crosshair; }
+      .chart-stack svg { width: 100%; height: auto; display: block; }
+      .chart-stack svg text { font-family: "Noto Sans SC", sans-serif; }
+      .vol-cap { font-size: 11.5px; color: var(--ink-3); margin: 4px 0 2px; }
+      .xhair { position: absolute; top: 0; bottom: 0; width: 1px; background: var(--gold); pointer-events: none; z-index: 2; }
+      .xtip {
+        position: absolute; top: 6px; z-index: 3; pointer-events: none;
+        background: var(--navy); color: #fff; border-radius: 8px; padding: 7px 10px;
+        font-size: 12px; line-height: 1.55; white-space: nowrap; box-shadow: var(--shadow);
+      }
+      .xtip b { color: #f3d97b; }
+
+      /* ---------- Widget ---------- */
+      #widgetView { display: none; }
+      html[data-hatch-view="widget"] #appView { display: none; }
+      html[data-hatch-view="widget"] #widgetView {
+        display: flex; flex-direction: column; justify-content: center; gap: 2px;
+        height: 100vh; height: 100dvh; padding: 14px 16px; overflow: hidden;
+        color: var(--ink);
+      }
+      html[data-hatch-view="widget"][data-hatch-size="small"] #widgetView,
+      html[data-hatch-view="widget"][data-hatch-size="watch"] #widgetView,
+      html[data-hatch-view="widget"][data-hatch-size="watch_round"] #widgetView { padding: 12px; text-align: center; align-items: center; }
+      .w-kicker { font-size: 11px; font-weight: 700; color: var(--gold); letter-spacing: .06em; }
+      .w-total { font-size: clamp(24px, 9vw, 40px); font-weight: 900; color: var(--navy); line-height: 1.1; }
+      @media (prefers-color-scheme: dark) { .w-total { color: #f3d97b; } }
+      .w-line { font-size: 12.5px; color: var(--ink-2); line-height: 1.5; }
+      .w-line b { color: var(--ink); }
+      .w-time { font-size: 11px; color: var(--ink-3); }
+      html[data-hatch-view="widget"][data-hatch-size="small"] .w-extra,
+      html[data-hatch-view="widget"][data-hatch-size="watch"] .w-extra,
+      html[data-hatch-view="widget"][data-hatch-size="watch_round"] .w-extra { display: none; }
+    </style>
+  </head>
+  <body>
+    <!-- ================= APP VIEW ================= -->
+    <main id="appView" class="wrap">
+      <header class="masthead">
+        <h1>黄仁勋投注金额前 6 名</h1>
+        <p class="scope">业务与法律类 · 不含绯闻离婚类 · 数据来自 Polymarket 公开接口</p>
+        <div class="status-row">
+          <span class="live-pill"><span class="live-dot pulse" id="liveDot"></span><span id="liveLabel">实时监控中</span></span>
+          <span class="status-text">最后更新 <b id="lastUpdated">—</b></span>
+          <span class="status-text">下次刷新 <b id="countdown">2:00</b></span>
+          <button class="refresh-btn" id="refreshBtn" type="button">立即刷新</button>
+        </div>
+        <div class="refresh-track"><div class="refresh-fill" id="refreshFill"></div></div>
+      </header>
+
+      <div class="err-banner" id="errBanner">本次更新失败，正在显示上一次的数据，下个周期会自动重试。</div>
+
+      <section class="summary" aria-label="合计对比">
+        <div class="sum-card">
+          <p class="k">本轮四类合计</p>
+          <p class="v" id="sumCurrent">—</p>
+          <p class="s">再次离任＋董事会成员＋被捕＋离任加市值</p>
+        </div>
+        <div class="sum-card">
+          <p class="k">上一轮两项合计</p>
+          <p class="v" id="sumPrev">—</p>
+          <p class="s">新 CEO 任命＋复职，均已结束</p>
+        </div>
+        <div class="sum-card">
+          <p class="k">本轮是上一轮的</p>
+          <p class="v" id="sumRatio">—</p>
+          <p class="s">按总成交量算</p>
+        </div>
+        <div class="sum-card">
+          <p class="k">24 小时最热</p>
+          <p class="v" id="sumHot">—</p>
+          <p class="s" id="sumHotSub">—</p>
+        </div>
+      </section>
+
+      <div class="controls">
+        <div class="seg" role="group" aria-label="金额口径切换">
+          <button type="button" id="btnTotal" aria-pressed="true">总成交量</button>
+          <button type="button" id="btn24h" aria-pressed="false">24 小时成交量</button>
+        </div>
+        <button class="toggle-btn" id="btnPrev" type="button" aria-pressed="true">
+          <span class="sw" aria-hidden="true"></span>上一轮参考
+        </button>
+        <span class="hint">每 2 分钟自动刷新</span>
+      </div>
+
+      <p class="chart-note" id="chartNote"></p>
+      <section class="rows" id="rows" aria-live="polite"></section>
+
+      <section aria-label="每日K线图">
+        <div class="series-head">
+          <h2>每日 K 线图</h2>
+          <p class="chart-sub">每个市场一张图，一根蜡烛是一天（北京时间）：开盘是当天第一个价，收盘是当天最后一个价，上下影线是当天最高、最低。金色是涨（收盘高于开盘），藏青是跌；今天那根还没收盘，用空心虚线边标出。在图上左右拉动或点按，可查看某一天的开、高、低、收。随每 2 分钟刷新一起更新；某个市场拉不到时只缺那张卡，不影响其他卡片。</p>
+        </div>
+        <div id="seriesCards"></div>
+        <p class="vol-note">成交量从打开本页起开始采样：每次刷新记下各事件的总成交量，本次减上次的差就是这 2 分钟的新增量；某次刷新失败就跳过那一格，不补假数据。关掉重开从零开始。</p>
+      </section>
+
+      <footer class="foot">
+        口径：被捕、再次离任、董事会成员离任、离任加市值均按事件总成交量算（一个事件下各截止日市场相加）。只看赔率与成交量，不下注，不给投注建议。<br />
+        来源：<a href="https://polymarket.com/event/jensen-huang-out-as-nvidia-ceo-again-byptptpt" target="_blank" rel="noopener">Polymarket</a> · Gamma 公开接口，页面打开期间在你的浏览器里每 2 分钟直接拉取一次。
+      </footer>
+    </main>
+
+    <!-- ================= WIDGET VIEW ================= -->
+    <section id="widgetView" aria-label="黄仁勋投注金额概览">
+      <div class="w-kicker">黄仁勋 · 本轮四类合计</div>
+      <div class="w-total" id="wTotal">—</div>
+      <div class="w-line" id="wTop">—</div>
+      <div class="w-line w-extra" id="wSecond">—</div>
+      <div class="w-line w-extra" id="wRatio">—</div>
+      <div class="w-time" id="wTime">—</div>
+    </section>
+
+    <script>
+      (function () {
+        "use strict";
+        var GAMMA = "https://gamma-api.polymarket.com/events/slug/";
+        var REFRESH_MS = 120000;
+
+        /* Fallback snapshot: verified 2026-12-04 20:54 CST. Shown until the
+           first live fetch returns, and kept if a fetch fails. */
+        var EVENTS = [
+          {
+            id: "newceo", group: "prev", name: "新 CEO 任命", tag: "上一轮 · 已结束",
+            slug: "new-nvidia-ceo-named-by-december-31-2026",
+            total: 13286072, v24: 0,
+            detail: function () { return "单市场 <b>Yes 100%</b>，已结束结算。"; }
+          },
+          {
+            id: "rejoin", group: "prev", name: "复职", tag: "上一轮 · 已结束",
+            slug: "jensen-huang-rejoins-nvidia-byptptpt",
+            total: 12424205, v24: 0,
+            detail: function (ev) {
+              var parts = sortedMarkets(ev).map(function (m) {
+                return shortDate(m.question) + " <b>" + fmtMoney(m.volume) + "</b>";
+              });
+              return "四档均 <b>Yes 100%</b> 已结束" + (parts.length ? "：" + parts.join('<span class="sep">·</span>') : "") + "。" + (parts.length ? '<span class="fine-note">分档金额四舍五入，相加与总额差 1 美元</span>' : "");
+            },
+            fallbackDetail: "四档均 <b>Yes 100%</b> 已结束：11月30日前 <b>$5,784,384</b><span class=\"sep\">·</span>12月31日前 <b>$5,678,330</b><span class=\"sep\">·</span>2027年3月31日前 <b>$187,475</b><span class=\"sep\">·</span>2027年12月31日前 <b>$774,015</b>。<span class=\"fine-note\">分档金额四舍五入，相加与总额差 1 美元</span>"
+          },
+          {
+            id: "outagain", group: "cur", name: "再次离任", tag: "进行中",
+            slug: "jensen-huang-out-as-nvidia-ceo-again-byptptpt",
+            total: 3296893, v24: 660100,
+            detail: function (ev) {
+              var parts = sortedMarkets(ev).map(function (m) {
+                return shortDate(m.question) + " Yes <b>" + fmtPct(yesPct(m)) + "</b>";
+              });
+              return parts.length ? "四档概率：" + parts.join('<span class="sep">·</span>') : "";
+            },
+            fallbackDetail: "四档概率：2026-12-31 Yes <b>9.8%</b><span class=\"sep\">·</span>2027-03-31 Yes <b>27.5%</b><span class=\"sep\">·</span>2027-06-30 Yes <b>34.5%</b><span class=\"sep\">·</span>2027-12-31 Yes <b>41.5%</b>"
+          },
+          {
+            id: "board", group: "cur", name: "董事会另一成员离任", tag: "进行中",
+            slug: "another-nvidia-board-member-announced-resignation-or-removal-byptptpt",
+            total: 527367, v24: 33396,
+            detail: function (ev) {
+              var m = findMarket(ev, "December 31, 2026");
+              if (!m) return "";
+              return "其中 2026-12-31 前那档 <b>" + fmtMoney(m.volume) + "</b>，Yes <b>" + fmtPct(yesPct(m)) + "</b>。";
+            },
+            fallbackDetail: "其中 2026-12-31 前那档 <b>$307,018</b>，Yes <b>15.5%</b>。"
+          },
+          {
+            id: "arrested", group: "cur", name: "被捕", tag: "进行中",
+            slug: "jensen-huang-arrested-byptptpt",
+            total: 459068, v24: 73359,
+            detail: function (ev) {
+              var m = findMarket(ev, "December 31, 2026");
+              var old = findMarket(ev, "November 30, 2026");
+              var s = "";
+              if (m) s += "2026-12-31 前那档 <b>" + fmtMoney(m.volume) + "</b>，Yes <b>" + fmtPct(yesPct(m)) + "</b>，较 12 月 3 日缓存约 2% 升至 " + fmtPct(yesPct(m));
+              if (old) s += '<span class="sep">·</span><span class="ended">11月30日前那档 ' + fmtMoney(old.volume) + " 已结束</span>";
+              return s ? s + "。" : "";
+            },
+            fallbackDetail: "2026-12-31 前那档 <b>$360,086</b>，Yes <b>11.0%</b>，较 12 月 3 日缓存约 2% 升至 11.0%<span class=\"sep\">·</span><span class=\"ended\">11月30日前那档 $98,982 已结束</span>。"
+          },
+          {
+            id: "cap", group: "cur", name: "离任且市值低于 4 万亿", tag: "进行中",
+            slug: "jensen-huang-resigned-or-removed-and-nvidia-market-cap-above-4t-end-of-2026",
+            total: 374884, v24: 1802,
+            detail: function (ev) {
+              var lead = null;
+              (ev.markets || []).forEach(function (m) {
+                if (m.question.indexOf("below $4T") >= 0 && m.question.indexOf("not be announced") < 0) lead = m;
+              });
+              if (!lead) return "";
+              return "领头市场（离任且低于 4 万亿）Yes <b>" + fmtPct(yesPct(lead)) + "</b>，单市场 " + fmtMoney(lead.volume) + "。该事件共 4 个结果市场（是否离任 × 市值高于/低于 4 万亿），本页跟踪「低于」那档。";
+            },
+            fallbackDetail: "领头市场（离任且低于 4 万亿）Yes <b>81.0%</b>，单市场 $154,109。该事件共 4 个结果市场（是否离任 × 市值高于/低于 4 万亿），本页跟踪「低于」那档。"
+          }
+        ];
+
+        var state = {
+          metric: "total",       // "total" | "v24"
+          showPrev: true,
+          data: {},              // id -> live event json
+          prevValues: {},        // id -> {total, v24} from previous fetch
+          lastOk: null,
+          history: {},           // series key -> daily candles [{key, label, o, h, l, c, isToday}]
+          chartMeta: {},         // series key -> {candles, eventId} for crosshair lookup
+          volBase: {},           // event id -> last live total (volume sampling baseline)
+          volSamples: {},        // event id -> [{t(ms), v}] per-refresh new volume since page open
+          timer: null,
+          remain: REFRESH_MS / 1000,
+          fetching: false
+        };
+
+        function fmtMoney(n) {
+          if (n == null || isNaN(n)) return "—";
+          return "$" + Math.round(n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, ",");
+        }
+        function fmtPct(x) {
+          if (x == null || isNaN(x)) return "—";
+          var v = Math.round(x * 10) / 10;
+          return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1)) + "%";
+        }
+        function yesPct(m) {
+          try {
+            var p = JSON.parse(m.outcomePrices || "[]");
+            return p.length ? parseFloat(p[0]) * 100 : null;
+          } catch (e) { return null; }
+        }
+        function parseDateFromQuestion(q) {
+          var months = { January:1, February:2, March:3, April:4, May:5, June:6, July:7, August:8, September:9, October:10, November:11, December:12 };
+          var m = q.match(/(January|February|March|April|May|June|July|August|September|October|November|December) (\d+), (\d{4})/);
+          if (!m) return null;
+          return { y: +m[3], mo: months[m[1]], d: +m[2] };
+        }
+        function shortDate(q) {
+          var d = parseDateFromQuestion(q);
+          if (!d) return q;
+          function p2(n) { return (n < 10 ? "0" : "") + n; }
+          return d.y + "-" + p2(d.mo) + "-" + p2(d.d) + " 前";
+        }
+        function sortedMarkets(ev) {
+          var arr = ((ev && ev.markets) || []).slice();
+          arr.forEach(function (m) {
+            m.volume = parseFloat(m.volume) || 0;
+            m.volume24hr = parseFloat(m.volume24hr) || 0;
+          });
+          arr.sort(function (a, b) {
+            var da = parseDateFromQuestion(a.question), db = parseDateFromQuestion(b.question);
+            if (!da || !db) return 0;
+            return (da.y - db.y) || (da.mo - db.mo) || (da.d - db.d);
+          });
+          return arr;
+        }
+        function findMarket(ev, dateStr) {
+          var found = null;
+          ((ev && ev.markets) || []).forEach(function (m) { if (m.question.indexOf(dateStr) >= 0) found = m; });
+          if (found) { found.volume = parseFloat(found.volume) || 0; found.volume24hr = parseFloat(found.volume24hr) || 0; }
+          return found;
+        }
+        function valueOf(cfg) {
+          var ev = state.data[cfg.id];
+          if (ev) {
+            return {
+              total: parseFloat(ev.volume) || 0,
+              v24: parseFloat(ev.volume24hr) || 0,
+              live: true
+            };
+          }
+          return { total: cfg.total, v24: cfg.v24, live: false };
+        }
+        function fmtTime(d) {
+          try {
+            return new Intl.DateTimeFormat("zh-CN", {
+              timeZone: "Asia/Shanghai", month: "numeric", day: "numeric",
+              hour: "2-digit", minute: "2-digit", second: "2-digit", hour12: false
+            }).format(d) + "（北京时间）";
+          } catch (e) { return d.toLocaleString(); }
+        }
+
+        function render() {
+          var metric = state.metric;
+          var visible = EVENTS.filter(function (c) { return state.showPrev || c.group === "cur"; });
+          var rows = visible.map(function (c) {
+            var v = valueOf(c);
+            return { cfg: c, val: metric === "total" ? v.total : v.v24, total: v.total, v24: v.v24 };
+          });
+          rows.sort(function (a, b) { return b.val - a.val; });
+          var max = Math.max.apply(null, rows.map(function (r) { return r.val; }).concat([1]));
+
+          var html = "";
+          rows.forEach(function (r, i) {
+            var c = r.cfg;
+            var ev = state.data[c.id];
+            var detail = "";
+            if (ev) { try { detail = c.detail(ev); } catch (e) { detail = ""; } }
+            if (!detail) detail = c.fallbackDetail || "";
+            var prev = state.prevValues[c.id];
+            var deltaHtml = "";
+            if (prev) {
+              var d = Math.round((metric === "total" ? r.total : r.v24) - (metric === "total" ? prev.total : prev.v24));
+              if (d > 0) deltaHtml = '<span class="delta">+' + fmtMoney(d).slice(0) + "</span>";
+            }
+            var isEnded = c.group === "prev";
+            var valText = (metric === "v24" && isEnded) ? "$0" : fmtMoney(r.val);
+            html += '<article class="row' + (isEnded ? " is-prev" : "") + '">'
+              + '<div class="row-top"><span class="rank">' + (i + 1) + '</span>'
+              + '<span class="row-name">' + c.name + '</span>'
+              + '<span class="tag' + (c.id === "arrested" ? " hot" : "") + '">' + c.tag + "</span>"
+              + '<span class="row-value">' + valText + deltaHtml + "</span></div>"
+              + '<div class="bar-track"><div class="bar-fill' + (i === 0 && !isEnded ? " gold" : "") + '" style="width:' + Math.max(1.2, r.val / max * 100) + '%"></div></div>'
+              + (detail ? '<p class="row-detail">' + detail + "</p>" : "")
+              + "</article>";
+          });
+          document.getElementById("rows").innerHTML = html;
+
+          // Summary
+          var cur = EVENTS.filter(function (c) { return c.group === "cur"; });
+          var prv = EVENTS.filter(function (c) { return c.group === "prev"; });
+          var sumCur = cur.reduce(function (s, c) { return s + valueOf(c).total; }, 0);
+          var sumPrev = prv.reduce(function (s, c) { return s + valueOf(c).total; }, 0);
+          document.getElementById("sumCurrent").textContent = fmtMoney(sumCur);
+          document.getElementById("sumPrev").textContent = fmtMoney(sumPrev);
+          document.getElementById("sumRatio").textContent = sumPrev ? "约 " + Math.round(sumCur / sumPrev * 100) + "%" : "—";
+          var hot = cur.slice().sort(function (a, b) { return valueOf(b).v24 - valueOf(a).v24; })[0];
+          document.getElementById("sumHot").textContent = hot ? hot.name : "—";
+          document.getElementById("sumHotSub").textContent = hot ? "24 小时 " + fmtMoney(valueOf(hot).v24) : "—";
+
+          // Note under controls
+          var note = document.getElementById("chartNote");
+          if (metric === "total") {
+            var sortedCur = cur.slice().sort(function (a, b) { return valueOf(b).total - valueOf(a).total; });
+            note.innerHTML = "按<b>总成交量</b>排：本轮最高是<b>" + sortedCur[0].name + " " + fmtMoney(valueOf(sortedCur[0]).total)
+              + "</b>；上一轮两项都已结束，金额定格在千万级，只作参考。";
+          } else {
+            var s24 = cur.slice().sort(function (a, b) { return valueOf(b).v24 - valueOf(a).v24; });
+            var line = s24.map(function (c, i) {
+              return (i === 0 ? "最热<b>" : "") + c.name + " " + fmtMoney(valueOf(c).v24) + (i === 0 ? "</b>" : "");
+            }).join("，其次是").replace("，其次是最热", "，最热");
+            note.innerHTML = "按<b>24 小时成交量</b>排：" + line + "。上一轮两项已结束，无 24 小时量。";
+          }
+
+          // Widget: 本轮最高 only counts the current round's four events.
+          var wSorted = cur.slice().sort(function (a, b) { return valueOf(b).total - valueOf(a).total; });
+          document.getElementById("wTotal").textContent = fmtMoney(sumCur);
+          document.getElementById("wTop").textContent = "本轮最高：" + topName(wSorted) + " " + fmtMoney(valueOf(wSorted[0]).total);
+          var arr = EVENTS.filter(function (c) { return c.id === "arrested"; })[0];
+          var arrEv = state.data[arr.id];
+          var arrYes = null;
+          if (arrEv) { var m = findMarket(arrEv, "December 31, 2026"); if (m) arrYes = yesPct(m); }
+          document.getElementById("wSecond").textContent = "被捕 " + fmtMoney(valueOf(arr).total) + (arrYes != null ? " · Yes " + fmtPct(arrYes) : " · Yes 11.0%");
+          document.getElementById("wRatio").textContent = "本轮是上一轮的约 " + (sumPrev ? Math.round(sumCur / sumPrev * 100) : "—") + "%";
+          document.getElementById("wTime").textContent = state.lastOk ? "更新于 " + fmtTime(state.lastOk) : "快照 2026-12-04 20:54";
+        }
+        function topName(sorted) {
+          var first = sorted[0];
+          return first.name || "";
+        }
+
+        /* ---------- Price history + volume sampling charts ---------- */
+        var CLOB = "https://clob.polymarket.com/prices-history";
+        var SERIES = [
+          {
+            key: "outagain", eventId: "outagain", name: "再次离任 · 2026-12-31", color: "#3b6fc4",
+            pick: function (ev) { var ms = sortedMarkets(ev); return ms.length ? ms[0] : null; }
+          },
+          {
+            key: "arrested", eventId: "arrested", name: "被捕 · 2026-12-31", color: "#c22f24",
+            pick: function (ev) { return findMarket(ev, "December 31, 2026"); }
+          },
+          {
+            key: "cap", eventId: "cap", name: "离任且市值低于 4 万亿", color: "#1d7a4f",
+            pick: function (ev) {
+              var lead = null;
+              ((ev && ev.markets) || []).forEach(function (m) {
+                if (m.question.indexOf("below $4T") >= 0 && m.question.indexOf("not be announced") < 0) lead = m;
+              });
+              return lead;
+            }
+          },
+          {
+            key: "board", eventId: "board", name: "董事会成员离任 · 2026-12-31", color: "#b45309",
+            pick: function (ev) { var ms = sortedMarkets(ev); return ms.length ? ms[0] : null; }
+          }
+        ];
+
+        function tokenOf(m) {
+          if (!m || !m.clobTokenIds) return null;
+          try {
+            var ids = typeof m.clobTokenIds === "string" ? JSON.parse(m.clobTokenIds) : m.clobTokenIds;
+            return ids && ids.length ? ids[0] : null;
+          } catch (e) { return null; }
+        }
+
+        function beijingParts(ms) {
+          try {
+            var parts = new Intl.DateTimeFormat("en-CA", {
+              timeZone: "Asia/Shanghai", year: "numeric", month: "2-digit", day: "2-digit"
+            }).formatToParts(new Date(ms));
+            var o = {};
+            parts.forEach(function (p) { o[p.type] = p.value; });
+            return { key: o.year + "-" + o.month + "-" + o.day, mo: +o.month, d: +o.day };
+          } catch (e) {
+            var d = new Date(ms + 8 * 3600000);
+            function p2(n) { return (n < 10 ? "0" : "") + n; }
+            return { key: d.getUTCFullYear() + "-" + p2(d.getUTCMonth() + 1) + "-" + p2(d.getUTCDate()), mo: d.getUTCMonth() + 1, d: d.getUTCDate() };
+          }
+        }
+
+        // Group raw price points into one candle per Beijing calendar day:
+        // open = first price of the day, close = last, high/low = extremes.
+        function buildCandles(h) {
+          var todayKey = beijingParts(Date.now()).key;
+          var map = {}, order = [];
+          h.forEach(function (pt) {
+            var bp = beijingParts(pt.t);
+            var c = map[bp.key];
+            if (!c) {
+              c = map[bp.key] = {
+                key: bp.key, label: bp.mo + "月" + bp.d + "日",
+                o: pt.p, h: pt.p, l: pt.p, c: pt.p, isToday: bp.key === todayKey
+              };
+              order.push(c);
+            }
+            if (pt.p > c.h) c.h = pt.p;
+            if (pt.p < c.l) c.l = pt.p;
+            c.c = pt.p;
+          });
+          return order;
+        }
+
+        function fetchHistory() {
+          var jobs = SERIES.map(function (s) {
+            var ev = state.data[s.eventId];
+            var tok = null;
+            if (ev) { try { tok = tokenOf(s.pick(ev)); } catch (e) { tok = null; } }
+            if (!tok) return Promise.resolve();
+            return fetch(CLOB + "?market=" + encodeURIComponent(tok) + "&interval=max", { cache: "no-store" })
+              .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+              .then(function (j) {
+                var h = (j.history || []).map(function (pt) { return { t: pt.t * 1000, p: pt.p * 100 }; })
+                  .filter(function (pt) { return isFinite(pt.p) && isFinite(pt.t); });
+                h.sort(function (a, b) { return a.t - b.t; });
+                if (!h.length) return;
+                var candles = buildCandles(h);
+                if (candles.length) state.history[s.key] = candles;
+              })
+              .catch(function () { /* keep last good series; missing line only affects itself */ });
+          });
+          return Promise.all(jobs).then(renderSeriesCards);
+        }
+
+        function sampleVolume() {
+          // Per-event sampling: each refresh records every current event's
+          // total; the delta vs the previous record is that event's new
+          // volume for this 2-minute slot. First sighting only sets the
+          // baseline (no bar). A failed refresh never reaches here, so the
+          // missed slot is skipped, never back-filled.
+          EVENTS.forEach(function (c) {
+            if (c.group !== "cur") return;
+            var ev = state.data[c.id];
+            if (!ev) return;
+            var cur = parseFloat(ev.volume) || 0;
+            if (state.volBase[c.id] != null) {
+              var arr = state.volSamples[c.id] || (state.volSamples[c.id] = []);
+              arr.push({ t: Date.now(), v: Math.max(0, cur - state.volBase[c.id]) });
+            }
+            state.volBase[c.id] = cur;
+          });
+        }
+
+        function fmtHHMM(ms) {
+          try {
+            return new Intl.DateTimeFormat("zh-CN", {
+              timeZone: "Asia/Shanghai", hour: "2-digit", minute: "2-digit", hour12: false
+            }).format(new Date(ms));
+          } catch (e) { return ""; }
+        }
+        function fmtShort(n) {
+          if (n >= 1000000) return "$" + (Math.round(n / 100000) / 10) + "M";
+          if (n >= 1000) return "$" + Math.round(n / 1000) + "k";
+          return "$" + Math.round(n);
+        }
+
+        /* ---------- Per-market cards: summary header + price line + volume bars ---------- */
+        var VB_W = 760, VB_ML = 46, VB_MR = 14;
+
+        function fmtPP(x) {
+          var v = Math.round(Math.abs(x) * 10) / 10;
+          return (v % 1 === 0 ? v.toFixed(0) : v.toFixed(1));
+        }
+        function buildCard(s) {
+          var candles = state.history[s.key];
+          var nameHtml = '<span class="sc-name">' + s.name + '</span>';
+          if (!candles || !candles.length) {
+            // Two distinct waits: no Gamma data yet vs Gamma ok but price API down.
+            var status = state.data[s.eventId] ? "价格接口暂时连不上" : "正在等数据…";
+            return '<article class="series-card"><div class="sc-head">' + nameHtml + '</div>'
+              + '<p class="chart-empty">' + status + '</p>'
+              + '<p class="vol-cap">左右拉动或点按蜡烛，可查看那一天的开盘、最高、最低、收盘。</p></article>';
+          }
+
+          var last = candles[candles.length - 1];
+          var prev = candles.length > 1 ? candles[candles.length - 2] : null;
+          var hi = -Infinity, lo = Infinity;
+          candles.forEach(function (c) { if (c.h > hi) hi = c.h; if (c.l < lo) lo = c.l; });
+          var chgHtml;
+          if (prev) {
+            var diff = last.c - prev.c;
+            var chgCls = diff > 0.049 ? " up" : (diff < -0.049 ? " down" : "");
+            chgHtml = '<span class="sc-chg' + chgCls + '">较昨日收盘 ' + (diff > 0 ? "+" : diff < 0 ? "-" : "") + fmtPP(diff) + ' 个百分点</span>';
+          } else {
+            chgHtml = '<span class="sc-chg">暂无昨日收盘可比</span>';
+          }
+
+          var html = '<article class="series-card">'
+            + '<div class="sc-head">' + nameHtml
+            + '<span class="sc-latest">' + fmtPct(last.c) + '</span>'
+            + '<span class="sc-meta">' + chgHtml
+            + '<span>图里最高 ' + fmtPct(hi) + ' · 最低 ' + fmtPct(lo) + '</span>'
+            + (last.isToday ? '<span class="today-tag">今日未收盘</span>' : '')
+            + '</span></div>';
+
+          html += '<div class="legend">'
+            + '<span class="li"><span class="dot" style="background:var(--candle-up)"></span>金 = 涨（收盘高于开盘）</span>'
+            + '<span class="li"><span class="dot" style="background:var(--candle-down)"></span>藏青 = 跌（收盘低于开盘）</span>'
+            + (last.isToday ? '<span class="li"><span class="dot dot-open"></span>空心虚线边 = 今日未收盘</span>' : '')
+            + '</div>';
+
+          // ---- Daily candlestick chart ----
+          var PW = VB_W - VB_ML - VB_MR;
+          var CH = 192, CMT = 8, CMB = 22, CPH = CH - CMT - CMB;
+          var yMin = lo, yMax = hi;
+          var pad = Math.max(1.5, (yMax - yMin) * 0.15);
+          yMin = Math.max(0, yMin - pad); yMax = Math.min(100, yMax + pad);
+          if (yMax - yMin < 4) { yMax = Math.min(100, yMin + 4); }
+          function Y(p) { return CMT + (yMax - p) / (yMax - yMin) * CPH; }
+          var n = candles.length;
+          var slot = PW / n;
+          var bodyW = Math.max(3, Math.min(22, slot * 0.62));
+          function CX(i) { return VB_ML + slot * (i + 0.5); }
+          state.chartMeta[s.key] = { candles: candles, eventId: s.eventId };
+
+          var svg = '<svg viewBox="0 0 ' + VB_W + ' ' + CH + '" role="img" aria-label="' + s.name + ' 每日K线图">';
+          for (var g = 0; g <= 3; g++) {
+            var gv = yMin + (yMax - yMin) * g / 3, gy = Y(gv);
+            svg += '<line x1="' + VB_ML + '" y1="' + gy.toFixed(1) + '" x2="' + (VB_W - VB_MR) + '" y2="' + gy.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/>'
+              + '<text x="' + (VB_ML - 6) + '" y="' + (gy + 4).toFixed(1) + '" text-anchor="end" font-size="11" style="fill:var(--ink-3)">' + fmtPct(gv) + '</text>';
+          }
+          candles.forEach(function (c, i) {
+            var col = c.c >= c.o ? "var(--candle-up)" : "var(--candle-down)";
+            var cx = CX(i);
+            var yO = Y(c.o), yC = Y(c.c);
+            var top = Math.min(yO, yC), bh = Math.max(1.5, Math.abs(yC - yO));
+            svg += '<line x1="' + cx.toFixed(1) + '" y1="' + Y(c.h).toFixed(1) + '" x2="' + cx.toFixed(1) + '" y2="' + Y(c.l).toFixed(1) + '" style="stroke:' + col + '" stroke-width="1.4"/>';
+            if (c.isToday) {
+              svg += '<rect x="' + (cx - bodyW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bodyW.toFixed(1) + '" height="' + bh.toFixed(1) + '" fill="none" style="stroke:' + col + '" stroke-width="1.6" stroke-dasharray="3.5 2.5"/>';
+            } else {
+              svg += '<rect x="' + (cx - bodyW / 2).toFixed(1) + '" y="' + top.toFixed(1) + '" width="' + bodyW.toFixed(1) + '" height="' + bh.toFixed(1) + '" style="fill:' + col + '"/>';
+            }
+          });
+          var step = Math.max(1, Math.ceil(n / 5));
+          candles.forEach(function (c, i) {
+            if (i % step !== 0 && i !== n - 1) return;
+            var anchor = i === 0 ? "start" : (i === n - 1 ? "end" : "middle");
+            svg += '<text x="' + CX(i).toFixed(1) + '" y="' + (CH - 6) + '" text-anchor="' + anchor + '" font-size="11" style="fill:var(--ink-3)">' + c.label + '</text>';
+          });
+          svg += '</svg>';
+
+          html += '<div class="chart-stack" data-key="' + s.key + '">'
+            + svg
+            + '<div class="xhair" hidden></div><div class="xtip" hidden></div>'
+            + '</div>'
+            + '<p class="vol-cap">左右拉动或点按蜡烛，可查看那一天的开盘、最高、最低、收盘。</p>';
+
+          // ---- Volume sampling strip: its own axis, deliberately separate
+          // from the candlestick chart so it is never read as daily volume.
+          var samples = state.volSamples[s.eventId] || [];
+          html += '<p class="vol-title">今日成交量采样（打开本页起，每2分钟新增）</p>';
+          var VH = 96, VMT = 8, VMB = 20, VPH = VH - VMT - VMB;
+          var vMax = samples.length ? Math.max.apply(null, samples.map(function (sm) { return sm.v; }).concat([1])) : 1;
+          var vsvg = '<svg viewBox="0 0 ' + VB_W + ' ' + VH + '" role="img" aria-label="' + s.name + ' 今日成交量采样，每2分钟新增">';
+          for (var j = 0; j <= 2; j++) {
+            var jv = vMax * j / 2, jy = VMT + VPH - (jv / vMax) * VPH;
+            vsvg += '<line x1="' + VB_ML + '" y1="' + jy.toFixed(1) + '" x2="' + (VB_W - VB_MR) + '" y2="' + jy.toFixed(1) + '" style="stroke:var(--line)" stroke-width="1"/>'
+              + '<text x="' + (VB_ML - 6) + '" y="' + (jy + 4).toFixed(1) + '" text-anchor="end" font-size="11" style="fill:var(--ink-3)">' + fmtShort(jv) + '</text>';
+          }
+          if (samples.length) {
+            var slotV = PW / samples.length;
+            var barW = Math.max(2, Math.min(16, slotV * 0.65));
+            samples.forEach(function (sm, i) {
+              var bh = Math.max(sm.v > 0 ? 2 : 0, (sm.v / vMax) * VPH);
+              var bx = VB_ML + slotV * i + (slotV - barW) / 2;
+              vsvg += '<rect x="' + bx.toFixed(1) + '" y="' + (VMT + VPH - bh).toFixed(1) + '" width="' + barW.toFixed(1) + '" height="' + bh.toFixed(1) + '" rx="1.5" style="fill:var(--gold-bright)"/>';
+            });
+            vsvg += '<text x="' + VB_ML + '" y="' + (VH - 5) + '" text-anchor="start" font-size="11" style="fill:var(--ink-3)">' + fmtHHMM(samples[0].t) + '</text>'
+              + '<text x="' + (VB_W - VB_MR) + '" y="' + (VH - 5) + '" text-anchor="end" font-size="11" style="fill:var(--ink-3)">' + fmtHHMM(samples[samples.length - 1].t) + '</text>';
+          } else {
+            vsvg += '<text x="' + (VB_ML + PW / 2) + '" y="' + (VMT + VPH / 2 + 4) + '" text-anchor="middle" font-size="11.5" style="fill:var(--ink-3)">采样中——首次打开只建基线，下一次刷新起每 2 分钟记一格</text>';
+          }
+          vsvg += '</svg>';
+          html += vsvg + '</article>';
+          return html;
+        }
+
+        function renderSeriesCards() {
+          var wrap = document.getElementById("seriesCards");
+          if (!wrap) return;
+          state.chartMeta = {};
+          wrap.innerHTML = SERIES.map(buildCard).join("");
+          attachStackHandlers();
+        }
+
+        /* ---------- Crosshair + tooltip (touch drag / mouse hover & click) ---------- */
+        function hidePoint(st) {
+          var l = st.querySelector(".xhair"), t = st.querySelector(".xtip");
+          if (l) l.hidden = true;
+          if (t) t.hidden = true;
+        }
+        function hideAllPoints() {
+          Array.prototype.forEach.call(document.querySelectorAll(".chart-stack"), hidePoint);
+        }
+        function showPoint(st, e) {
+          var meta = state.chartMeta[st.getAttribute("data-key")];
+          if (!meta || !meta.candles || !meta.candles.length) return;
+          var rect = st.getBoundingClientRect();
+          if (!rect.width) return;
+          var PW = VB_W - VB_ML - VB_MR;
+          var vbX = (e.clientX - rect.left) / rect.width * VB_W;
+          var frac = (vbX - VB_ML) / PW;
+          var n = meta.candles.length;
+          var idx = Math.max(0, Math.min(n - 1, Math.floor(frac * n)));
+          var c = meta.candles[idx];
+          var px = (VB_ML + PW / n * (idx + 0.5)) / VB_W * rect.width;
+          var line = st.querySelector(".xhair"), tip = st.querySelector(".xtip");
+          if (!line || !tip) return;
+          line.style.left = px.toFixed(1) + "px";
+          line.hidden = false;
+          tip.innerHTML = "<b>" + c.label + "</b>（北京时间）" + (c.isToday ? " · 未收盘" : "")
+            + "<br>开盘 " + fmtPct(c.o) + " · 收盘 " + fmtPct(c.c)
+            + "<br>最高 " + fmtPct(c.h) + " · 最低 " + fmtPct(c.l);
+          tip.hidden = false;
+          var tw = tip.offsetWidth || 180;
+          var left = px + 10;
+          if (left + tw > rect.width - 2) left = px - tw - 10;
+          tip.style.left = Math.max(2, left).toFixed(1) + "px";
+        }
+        function attachStackHandlers() {
+          Array.prototype.forEach.call(document.querySelectorAll(".chart-stack"), function (st) {
+            st.addEventListener("pointermove", function (e) { showPoint(st, e); });
+            st.addEventListener("pointerdown", function (e) { showPoint(st, e); });
+            st.addEventListener("pointerleave", function () { hidePoint(st); });
+          });
+        }
+
+        function setStatus(ok) {
+          var dot = document.getElementById("liveDot");
+          var label = document.getElementById("liveLabel");
+          var banner = document.getElementById("errBanner");
+          if (ok) {
+            dot.className = "live-dot pulse";
+            label.textContent = "实时监控中";
+            banner.className = "err-banner";
+          } else {
+            dot.className = "live-dot err";
+            label.textContent = "更新失败 · 显示上次数据";
+            banner.className = "err-banner show";
+          }
+          if (state.lastOk) document.getElementById("lastUpdated").textContent = fmtTime(state.lastOk);
+          else if (!ok) document.getElementById("lastUpdated").textContent = "2026-12-04 20:54 快照（北京时间）";
+        }
+
+        function fetchAll() {
+          if (state.fetching) return Promise.resolve();
+          state.fetching = true;
+          var btn = document.getElementById("refreshBtn");
+          btn.disabled = true; btn.textContent = "刷新中…";
+          var jobs = EVENTS.map(function (c) {
+            return fetch(GAMMA + encodeURIComponent(c.slug), { cache: "no-store" })
+              .then(function (r) { if (!r.ok) throw new Error("http " + r.status); return r.json(); })
+              .then(function (j) { return { id: c.id, ev: j }; })
+              .catch(function () { return { id: c.id, ev: null }; });
+          });
+          return Promise.all(jobs).then(function (results) {
+            var okCount = 0;
+            // snapshot current values before overwrite, for delta chips
+            EVENTS.forEach(function (c) {
+              var v = valueOf(c);
+              if (state.data[c.id]) state.prevValues[c.id] = { total: v.total, v24: v.v24 };
+            });
+            results.forEach(function (r) { if (r.ev) { state.data[r.id] = r.ev; okCount++; } });
+            state.fetching = false;
+            btn.disabled = false; btn.textContent = "立即刷新";
+            if (okCount > 0) { state.lastOk = new Date(); setStatus(true); sampleVolume(); fetchHistory(); }
+            else setStatus(false);
+            state.remain = REFRESH_MS / 1000;
+            render();
+          });
+        }
+
+        function tick() {
+          state.remain -= 1;
+          if (state.remain <= 0) { fetchAll(); state.remain = REFRESH_MS / 1000; }
+          var mm = Math.floor(state.remain / 60), ss = state.remain % 60;
+          document.getElementById("countdown").textContent = mm + ":" + (ss < 10 ? "0" : "") + ss;
+          document.getElementById("refreshFill").style.transform = "scaleX(" + (state.remain / (REFRESH_MS / 1000)) + ")";
+        }
+
+        // Controls
+        document.getElementById("btnTotal").addEventListener("click", function () {
+          state.metric = "total";
+          this.setAttribute("aria-pressed", "true");
+          document.getElementById("btn24h").setAttribute("aria-pressed", "false");
+          render();
+        });
+        document.getElementById("btn24h").addEventListener("click", function () {
+          state.metric = "v24";
+          this.setAttribute("aria-pressed", "true");
+          document.getElementById("btnTotal").setAttribute("aria-pressed", "false");
+          render();
+        });
+        document.getElementById("btnPrev").addEventListener("click", function () {
+          state.showPrev = !state.showPrev;
+          this.setAttribute("aria-pressed", state.showPrev ? "true" : "false");
+          render();
+        });
+        document.getElementById("refreshBtn").addEventListener("click", function () { fetchAll(); });
+        document.addEventListener("pointerdown", function (e) {
+          var el = e.target;
+          var inStack = el && el.closest ? el.closest(".chart-stack") : null;
+          if (!inStack) hideAllPoints();
+        });
+        document.addEventListener("visibilitychange", function () {
+          if (!document.hidden && state.lastOk && (Date.now() - state.lastOk.getTime() > REFRESH_MS)) fetchAll();
+        });
+
+        render();
+        renderSeriesCards();
+        document.getElementById("lastUpdated").textContent = "2026-12-04 20:54 快照，正在拉取最新…";
+        fetchAll();
+        setInterval(tick, 1000);
+      })();
+    </script>
+  </body>
+</html>
